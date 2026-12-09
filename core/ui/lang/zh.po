@@ -4120,6 +4120,11 @@ msgid "Position format"
 msgstr "位置格式"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_IMPERIAL_UNITS"
+msgid "Imperial units"
+msgstr "英制单位"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_SEND_POSITION"
 msgid "Send position"
 msgstr "发送位置"

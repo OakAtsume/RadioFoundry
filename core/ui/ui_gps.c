@@ -12,6 +12,7 @@
 #include "ui_nav.h"
 #include "fmt.h"
 #include "i18n.h"
+#include "settings/settings.h"
 
 enum { PG_STATUS, PG_SKY, PG_SIGNAL, PG_GRID, PG_COMPASS, PG_COUNT };
 static const tr_id_t page_names[PG_COUNT] = { TRN(GPS_TITLE_STATUS, "Status"), TRN(GPS_TITLE_SKY, "Sky"),
@@ -227,15 +228,25 @@ static void draw_status(const ui_position_t *p, int y)
 		}
 		if (p->alt_ok) {
 			sb_init(&b, buf, sizeof buf);
-			sb_i32(&b, p->alt_m);
-			sb_str(&b, " m");
+			if (SETTINGS_FIELD(gps_flags) & SETTINGS_GPS_IMPERIAL) {
+				sb_i32(&b, (int32_t)((int64_t)p->alt_m * 3281 / 1000));
+				sb_str(&b, " ft");
+			} else {
+				sb_i32(&b, p->alt_m);
+				sb_str(&b, " m");
+			}
 			if (!row(&y, TR(GPS_LABEL_ALT, "Alt"), buf, ui_col.fg))
 				return;
 		}
 		if (p->speed_kmh != 0xFFFFu) {
 			sb_init(&b, buf, sizeof buf);
-			sb_u32(&b, p->speed_kmh, 1);
-			sb_str(&b, " km/h");
+			if (SETTINGS_FIELD(gps_flags) & SETTINGS_GPS_IMPERIAL) {
+				sb_u32(&b, (uint32_t)((uint64_t)p->speed_kmh * 621u + 500u) / 1000u, 1);
+				sb_str(&b, " mph");
+			} else {
+				sb_u32(&b, p->speed_kmh, 1);
+				sb_str(&b, " km/h");
+			}
 			if (p->course != 0xFFFFu) {
 				sb_chr(&b, ' ');
 				sb_compass(&b, p->course);
@@ -607,8 +618,13 @@ static void draw_compass(const ui_position_t *p, int y)
 	}
 	sb_init(&b, buf, sizeof buf);
 	if (p->fix && p->speed_kmh != 0xFFFFu) {
-		sb_u32(&b, p->speed_kmh, 1);
-		sb_str(&b, " km/h");
+		if (SETTINGS_FIELD(gps_flags) & SETTINGS_GPS_IMPERIAL) {
+			sb_u32(&b, (uint32_t)((uint64_t)p->speed_kmh * 621u + 500u) / 1000u, 1);
+			sb_str(&b, " mph");
+		} else {
+			sb_u32(&b, p->speed_kmh, 1);
+			sb_str(&b, " km/h");
+		}
 		gfx_text(sm, w / 2, iy, buf, moving ? ui_col.fg : ui_col.dim);
 	}
 	iy += sm->h + 2;

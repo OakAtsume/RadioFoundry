@@ -233,5 +233,6 @@ bool ui_svc_ram_set(uint8_t id, int32_t value)
 	return true;
 }
 
+WEAK uint32_t settings_read_field(size_t offset, size_t size) { (void)offset; (void)size; return 0; }
 WEAK int32_t ui_svc_setting_get(uint8_t id) { return ui_svc_ram_get(id); }
 WEAK bool ui_svc_setting_set(uint8_t id, int32_t value) { return ui_svc_ram_set(id, value); }

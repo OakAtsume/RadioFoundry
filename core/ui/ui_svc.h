@@ -433,6 +433,7 @@ typedef enum {
 	// The power of channels set to the radio's (Settings > Talk; settings_t.master_power): a board power level index,
 	// board.power_default when not set
 	UI_SET_MASTER_POWER,
+	UI_SET_UNITS,		// imperial units: 1 imperial (mph, ft, mi), 0 metric (km/h, m, km) (Settings > Location; settings_t.gps_flags)
 	UI_SET_RAM_COUNT,	// the ids up to here have a slot in ui_svc_ram_get/set's table; those after live elsewhere only
 	// Home's talk line: the talkgroup's name first, 1 on (Settings > Display; updown_home bit 7, ui_svc_storage.c)
 	UI_SET_LABEL_FIRST = UI_SET_RAM_COUNT,

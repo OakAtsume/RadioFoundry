@@ -4118,6 +4118,11 @@ msgid "Position format"
 msgstr "Format de position"
 
 #: core/ui/ui_menus.c
+msgctxt "SET_LABEL_IMPERIAL_UNITS"
+msgid "Imperial units"
+msgstr "Unités impériales"
+
+#: core/ui/ui_menus.c
 msgctxt "SET_LABEL_SEND_POSITION"
 msgid "Send position"
 msgstr "Envoyer position"

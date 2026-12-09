@@ -5,6 +5,7 @@
 #include "font.h"
 #include "i18n.h"
 #include "gfx.h"
+#include "settings/settings.h"
 
 void sb_init(sbuf_t *b, char *buf, size_t len)
 {
@@ -217,18 +218,35 @@ void sb_compass(sbuf_t *b, uint16_t bearing)
 
 void sb_range(sbuf_t *b, uint32_t meters, uint16_t bearing)
 {
-	if (meters < 1000u) {
-		sb_u32(b, meters, 1);
-		sb_str(b, " m ");
-	} else if (meters < 100000u) {
-		uint32_t h = (meters + 50u) / 100u;	// 0.1 km
-		sb_u32(b, h / 10u, 1);
-		sb_chr(b, '.');
-		sb_u32(b, h % 10u, 1);
-		sb_str(b, " km ");
+	if (SETTINGS_FIELD(gps_flags) & SETTINGS_GPS_IMPERIAL) {
+		uint32_t feet = (meters * 3281u + 500u) / 1000u;
+		if (feet < 5280u) {
+			sb_u32(b, feet, 1);
+			sb_str(b, " ft ");
+		} else if (meters < 160934u) {
+			uint32_t mi10 = (meters * 10u + 805u) / 1609u;
+			sb_u32(b, mi10 / 10u, 1);
+			sb_chr(b, '.');
+			sb_u32(b, mi10 % 10u, 1);
+			sb_str(b, " mi ");
+		} else {
+			sb_u32(b, (meters + 805u) / 1609u, 1);
+			sb_str(b, " mi ");
+		}
 	} else {
-		sb_u32(b, (meters + 500u) / 1000u, 1);
-		sb_str(b, " km ");
+		if (meters < 1000u) {
+			sb_u32(b, meters, 1);
+			sb_str(b, " m ");
+		} else if (meters < 100000u) {
+			uint32_t h = (meters + 50u) / 100u;
+			sb_u32(b, h / 10u, 1);
+			sb_chr(b, '.');
+			sb_u32(b, h % 10u, 1);
+			sb_str(b, " km ");
+		} else {
+			sb_u32(b, (meters + 500u) / 1000u, 1);
+			sb_str(b, " km ");
+		}
 	}
 	sb_compass(b, bearing);
 }

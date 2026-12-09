@@ -22,6 +22,7 @@
 #endif
 #include "dmr/dmrDataService.h"
 #include "config.h"
+#include "settings/settings.h"
 #include "hal_time.h"
 #include "radio/tones.h"
 #include "radio/sigtone.h"
@@ -1147,9 +1148,14 @@ static void recent_item(uint16_t i, ui_item_t *it)
 			sb_str(&vb, r->to_us ? TR(CALL_VALUE_TO_YOU, "To you") : TR(VALUE_PRIVATE, "Private"));
 		}
 		sb_chr(&vb, ' ');
-		if (r->gps_range) {	// the caller's position: how far
-			sb_u32(&vb, (r->gps_dist_m + 500u) / 1000u, 1);
-			sb_str(&vb, "km ");
+		if (r->gps_range) {
+			if (SETTINGS_FIELD(gps_flags) & SETTINGS_GPS_IMPERIAL) {
+				sb_u32(&vb, (r->gps_dist_m + 805u) / 1609u, 1);
+				sb_str(&vb, "mi ");
+			} else {
+				sb_u32(&vb, (r->gps_dist_m + 500u) / 1000u, 1);
+				sb_str(&vb, "km ");
+			}
 		}
 	}
 	sb_age(&vb, ui_st.now_ms - r->ms);
@@ -6936,6 +6942,7 @@ static const set_item_t s_lock[] = {
 static const set_item_t s_location[] = {
 	TOGGLE(TRX(WORD_GPS, "GPS"), NULL, UI_SET_GPS),
 	LIST(TRN(SET_LABEL_POSITION_FORMAT, "Position format"), NULL, UI_SET_POS_FORMAT, v_posfmt, n_posfmt),
+	TOGGLE(TRN(SET_LABEL_IMPERIAL_UNITS, "Imperial units"), "miles feet mph", UI_SET_UNITS),
 	LIST(TRN(SET_LABEL_SEND_POSITION, "Send position"), "APRS", UI_SET_POS_SEND_S, v_possend, n_possend),
 	TOGGLE(TRN(SET_LABEL_ANSWER_GPS_REQUESTS, "Answer GPS requests"), "LRRP position location", UI_SET_POS_REPLY),
 #if CONFIG_POSITION

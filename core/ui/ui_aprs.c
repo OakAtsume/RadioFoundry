@@ -13,6 +13,7 @@
 #include "fmt.h"
 #include "i18n.h"
 #include "config.h"
+#include "settings/settings.h"
 #include "board.h"
 
 // The services when APRS isn't built (and in the UI simulator): nothing there
@@ -528,8 +529,13 @@ static void station_item(uint16_t i, ui_item_t *it)
 		break;
 	case ST_SPEED:
 		label = TR(LABEL_SPEED, "Speed");
-		sb_u32(&b, ((uint32_t)s.speed_kn * 1852u + 500u) / 1000u, 1);
-		sb_str(&b, " km/h");
+		if (SETTINGS_FIELD(gps_flags) & SETTINGS_GPS_IMPERIAL) {
+			sb_u32(&b, ((uint32_t)s.speed_kn * 1151u + 500u) / 1000u, 1);
+			sb_str(&b, " mph");
+		} else {
+			sb_u32(&b, ((uint32_t)s.speed_kn * 1852u + 500u) / 1000u, 1);
+			sb_str(&b, " km/h");
+		}
 		break;
 	case ST_COURSE:
 		label = TR(APRS_LABEL_COURSE, "Course");

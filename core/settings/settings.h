@@ -256,7 +256,8 @@ typedef struct {
 	// copy 60 bytes
 	uint8_t sig_dmr[3];
 	uint8_t sig_fm[3];
-	uint8_t reserved11[2];		// 0
+	uint8_t gps_flags;		// SETTINGS_GPS_* bits (was reserved11[0]: 0 = metric, as before)
+	uint8_t reserved11;		// 0
 	// DMR AES: the end of the MI positions reserved for our overs (dmrAesSeq_t, dmr-voice.md 5.1; appended: an older
 	// record reads 0, no position yet). A restart starts here, past every position sent
 	uint32_t aes_mi_res;
@@ -396,6 +397,9 @@ static inline void settings_set_crash_contact(settings_t *s, uint16_t num)
 	s->theme = (uint8_t)((s->theme & 3u) | ((num & 0x3Fu) << 2));
 	s->updown_home = (uint8_t)((s->updown_home & 0x83u) | (((num >> 6) & 0x1Fu) << 2));
 }
+
+// settings_t.gps_flags (bits 1..7 reserved, 0)
+#define SETTINGS_GPS_IMPERIAL		0x01u	// display distances, speed and altitude in imperial units
 
 // settings_t.sound_flags (bits 1..3 reserved, 0)
 #define SETTINGS_KNOB_LOCK		0x01u	// the volume knob does nothing while the keys are locked (Settings > Key lock > Knob when locked Off)

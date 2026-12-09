@@ -259,6 +259,8 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 		uint8_t power = SETTINGS_FIELD(master_power);
 		return power < board.power_count ? power : board.power_default;
 	}
+	case UI_SET_UNITS:
+		return (SETTINGS_FIELD(gps_flags) & SETTINGS_GPS_IMPERIAL) != 0;
 #if CONFIG_RX_EXT
 	case UI_SET_RX_EXT:
 		return (SETTINGS_FIELD(cp_flags) & SETTINGS_CP_RX_EXT) != 0;
@@ -602,6 +604,12 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 		st->master_power = (uint8_t)clamp16(value, 0, board.power_count - 1);
 		settings_end(hal_millis());
 		radio_req_reload();	// so is the power of channels set to the radio's
+		return true;
+	case UI_SET_UNITS:
+		st = settings_begin();
+		st->gps_flags = (uint8_t)(value != 0 ? st->gps_flags | SETTINGS_GPS_IMPERIAL :
+							st->gps_flags & ~SETTINGS_GPS_IMPERIAL);
+		settings_end(hal_millis());
 		return true;
 #if CONFIG_RX_EXT
 	case UI_SET_RX_EXT:
