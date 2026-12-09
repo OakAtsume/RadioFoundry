@@ -416,7 +416,7 @@ uint8_t debuglink_radio_feature_op(uint8_t op, const uint8_t *a, uint16_t len)
 			return DL_ST_UNAVAILABLE;
 		}
 		if (a[0] != 0xFF) {
-			radio_req_mode(a[0]);
+			radio_req_mode(a[0], 0);
 		}
 #if CONFIG_DMR
 		if (a[1] != 0xFF) {

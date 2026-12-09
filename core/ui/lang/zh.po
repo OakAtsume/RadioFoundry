@@ -534,15 +534,30 @@ msgctxt "QUICK_TOAST_TONE_KEYS"
 msgid "Up/Dn tone  # TX/RX"
 msgstr "上下键选亚音  # 收发"
 
+#: core/ui/ui_app.c core/ui/ui_screens.c
+msgctxt "DENY_WHY_RX_ONLY"
+msgid "This channel is RX only"
+msgstr "本信道仅接收"
+
 #: core/ui/ui_app.c
-msgctxt "QUICK_WHY_AM_ONLY_AIR_BAND"
-msgid "AM only in the air band"
-msgstr "航空波段仅 AM"
+msgctxt "QUICK_TOAST_VFO_AUTO_MODE"
+msgid "VFO: automatic mode"
+msgstr ""
+
+#: core/ui/ui_app.c
+msgctxt "QUICK_TOAST_VFO_AM"
+msgid "VFO: AM receive"
+msgstr "VFO：AM 接收"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_WHY_FM_ONLY_BROADCAST"
 msgid "FM only in the broadcast band"
 msgstr "广播波段仅 FM"
+
+#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "WHY_AIR_BAND_RX_ONLY"
+msgid "Air band: receive only"
+msgstr "航空波段：仅接收"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_TOAST_VOX_OFF"
@@ -2460,11 +2475,6 @@ msgid "Save first: hold OK"
 msgstr "先保存：长按 OK"
 
 #: core/ui/ui_menus.c core/ui/ui_screens.c
-msgctxt "WHY_AIR_BAND_RX_ONLY"
-msgid "Air band: receive only"
-msgstr "航空波段：仅接收"
-
-#: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "WHY_BROADCAST_RX_ONLY"
 msgid "Broadcast: receive only"
 msgstr "广播：仅接收"
@@ -3575,6 +3585,11 @@ msgid "Diagnostics"
 msgstr "诊断"
 
 #: core/ui/ui_menus.c
+msgctxt "TITLE_TONE_SCAN"
+msgid "Tone scan"
+msgstr "亚音搜索"
+
+#: core/ui/ui_menus.c
 msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "收到的区域/信道"
@@ -3593,6 +3608,11 @@ msgstr "网络"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "串口"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_WHY_FM"
+msgid "Tone scan needs FM mode"
+msgstr "亚音搜索需要FM模式"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
@@ -4609,6 +4629,51 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "旧电台频率"
 
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_CTCSS"
+msgid "CTCSS"
+msgstr "CTCSS"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_DCS"
+msgid "DCS"
+msgstr "DCS"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_APPLY"
+msgid "Apply"
+msgstr "应用"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_WAIT"
+msgid "Starting..."
+msgstr "启动中..."
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_CHECK"
+msgid "Checking "
+msgstr "检测 "
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_FOUND"
+msgid "Found: "
+msgstr "找到: "
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_NONE"
+msgid "No tone detected"
+msgstr "未检测到亚音"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_IDLE"
+msgid "Select CTCSS or DCS to scan"
+msgstr "选择CTCSS或DCS开始搜索"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_HINT"
+msgid "OK scan  Back"
+msgstr "OK 搜索  返回"
+
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
 msgid "Latitude"
@@ -4880,11 +4945,6 @@ msgid "Settings>Advanced>Hardware"
 msgstr "设置>高级>Hardware"
 
 #: core/ui/ui_screens.c
-msgctxt "DENY_WHY_RX_ONLY"
-msgid "This channel is RX only"
-msgstr "本信道仅接收"
-
-#: core/ui/ui_screens.c
 msgctxt "DENY_WHY_BANDS"
 msgid "Bands "
 msgstr "频段 "
@@ -4955,6 +5015,11 @@ msgid "No DMR ID in codeplug"
 msgstr "电台频率中无 DMR ID"
 
 #: core/ui/ui_screens.c
+msgctxt "DENY_WHY_AIR_NO_TX"
+msgid "This mode: receive only"
+msgstr "此模式：仅接收"
+
+#: core/ui/ui_screens.c
 msgctxt "DENY_WHY_REPEATER_CHANNEL"
 msgid "Repeater channel: PTT off"
 msgstr "中继信道：PTT 关闭"
@@ -4968,11 +5033,6 @@ msgstr "电台拒绝发射"
 msgctxt "DENY_WHY_AIR_BENCH"
 msgid "Air bench: PTT off"
 msgstr "空口测试台：PTT 关闭"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_AIR_NO_TX"
-msgid "This mode: receive only"
-msgstr "此模式：仅接收"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_DATA_ENCRYPTED"
@@ -5078,6 +5138,11 @@ msgstr "OK 停止热点"
 msgctxt "DENY_FIX_SET_DMR_ID"
 msgid "Set your DMR ID in qdmr"
 msgstr "在 qdmr 中设置 DMR ID"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_FIX_VFO_CHANGE_MODE"
+msgid "Change mode in Quick settings"
+msgstr ""
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_FIX_TUNE_OUT_OF_BAND"

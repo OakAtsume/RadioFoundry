@@ -20,6 +20,8 @@ CONFIG_DISPLAY_INSET_LEFT ?= 10
 CONFIG_DISPLAY_INSET_RIGHT ?= 10
 CONFIG_DISPLAY_INSET_TOP ?= 5
 CONFIG_DISPLAY_INSET_BOTTOM ?= 5
+# The FD6818 has a configurable receive tone detector.
+CONFIG_TONE_SCAN ?= $(CONFIG_SUBTONE)
 # The frame buffer holds only the safe area inside those insets, 4 bits a pixel with each row rounded up to whole bytes:
 # 220 x 310, 34,100 B at the defaults instead of the whole panel's 38,400. Nothing is drawn in the insets; the panel's
 # own memory keeps their background. It is worked out here rather than written in board.mk because board.mk is read

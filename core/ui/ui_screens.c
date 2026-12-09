@@ -11,6 +11,7 @@
 #include "ui_svc_aprs.h"
 #include "cjk_font.h"	// CJK_FONT_H: the line height a CJK language needs (CONFIG_LANG_ZH)
 #include "config.h"
+#include "radio/radio_am.h"
 #include "codeplug/codeplug_modes.h"	// channel kinds: the mode word
 #if CONFIG_DMR_TRUNK
 #include "dmr/trunk/t3_ms.h"	// the engine's states, for the trunked status words
@@ -1420,7 +1421,10 @@ const char *ui_deny_text(const radio_view_t *v, uint8_t why, char *buf, size_t l
 	case TXDENY_REJECTED: sb_str(&b, TR(DENY_WHY_MODEM_REFUSED, "Modem refused to send")); break;
 	case TXDENY_HOTSPOT: sb_str(&b, TR(DENY_WHY_HOTSPOT_MODE, "Hotspot mode: PTT off")); break;
 	case TXDENY_NO_ID: sb_str(&b, TR(DENY_WHY_NO_DMR_ID, "No DMR ID in codeplug")); break;
-	case TXDENY_AM: sb_str(&b, TR(WHY_AIR_BAND_RX_ONLY, "Air band: receive only")); break;
+	case TXDENY_AM:
+		sb_str(&b, v->vfo_am ? TR(DENY_WHY_AIR_NO_TX, "This mode: receive only") :
+			TR(WHY_AIR_BAND_RX_ONLY, "Air band: receive only"));
+		break;
 	case TXDENY_BCAST: sb_str(&b, TR(WHY_BROADCAST_RX_ONLY, "Broadcast: receive only")); break;
 	case TXDENY_SFR_RPT: sb_str(&b, TR(DENY_WHY_REPEATER_CHANNEL, "Repeater channel: PTT off")); break;
 	case TXDENY_HWOPT: hwopt_needed(&b); break;
@@ -1474,6 +1478,9 @@ static const char *deny_action(const radio_view_t *v)
 	case TXDENY_HOTSPOT: return TR(HOTSPOT_HINT_OK_STOPS, "OK stop hotspot");
 	case TXDENY_NO_ID: return TR(DENY_FIX_SET_DMR_ID, "Set your DMR ID in qdmr");
 	case TXDENY_AM:
+		if (v->vfo_am)
+			return TR(DENY_FIX_VFO_CHANGE_MODE, "Change mode in Quick settings");
+		// fall through
 	case TXDENY_BCAST: return v->vfo ? TR(DENY_FIX_TUNE_OUT_OF_BAND, "Tune out of the band") :
 		TR(DENY_FIX_PICK_ANOTHER_CHANNEL, "Pick another channel");
 	case TXDENY_SFR_RPT: return TR(DENY_FIX_PICK_USER_CHANNEL, "Pick a user channel to talk");
@@ -3757,10 +3764,14 @@ bool ui_quick_tile(int tile, const radio_view_t *v, const ui_state_t *s, char *l
 		return v->ch.mode == RADIO_MODE_FM;
 	}
 	case QT_MODE:
-		sb_str(&b, mode_word(v));	// what it is, as every other tile
-		// Only in the VFO (a channel's tile 4 is QT_TO_VFO), in a build with both VFO kinds; it keeps the mode like
-		// its other settings
-		return feat(UI_FEAT_MODE) && v->vfo && CONFIG_VFO_FM && CONFIG_VFO_DMR;
+		if (v->vfo_am && !v->am)
+			sb_str(&b, "AM N/A");
+		else if (v->vfo && v->vfo_am)
+			sb_str(&b, "AM RX");
+		else
+			sb_str(&b, mode_word(v));
+		return v->vfo && CONFIG_VFO_FM && ((CONFIG_VFO_DMR && feat(UI_FEAT_MODE)) ||
+			v->vfo_am || radio_am_vfo_allowed(v->ch.rx_hz));
 	case QT_TO_VFO:
 		sb_str(&b, TR(QUICK_VALUE_COPY, "Copy"));
 		return CONFIG_VFO_FM || CONFIG_VFO_DMR;	// a channel the VFO can't hold is refused on the press, with the reason

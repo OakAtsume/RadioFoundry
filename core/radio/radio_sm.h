@@ -200,6 +200,7 @@ typedef enum {
 	RREQ_AIR_BENCH,		// the air interface bench (CONFIG_AIR_RAW): arg 1 take the modem, 0 give it back
 	RREQ_AIR_TX,		// ... arg 1 key (arg2: the longest time in ms), 0 unkey
 	RREQ_NXDN_SET,		// radio_task.c: the pending NXDN settings were copied (radio_nxdn_set_settings); applied here
+	RREQ_TONE_SCAN,		// arg: radio_tscan_cmd_t
 	RREQ_SPLIT,		// arg: RADIO_SPLIT_*
 #if CONFIG_RADIO_DETOUR
 	RREQ_DETOUR,		// a detour: arg RADIO_DETOUR_MARK (arg2: backstop ms) or _RETURN
@@ -295,11 +296,20 @@ typedef struct {
 
 typedef struct {
 	radio_view_t view;
+#if CONFIG_TONE_SCAN
+	uint32_t tone_scan_ms, tone_trial_ms;
+	uint16_t tone_trial;
+	uint8_t tone_matches;
+	bool tone_scan_dcs;
+#endif
 	uint32_t serial;		// bumped on every visible change
 
 	zone_t zone;			// the current zone's channel list
 	channel_t vfo_ch;		// the VFO's settings, kept while on a channel
 	bool vfo_seeded;		// vfo_ch holds a frequency
+#if CONFIG_AM_RX
+	uint8_t vfo_am_mask;		// manual AM selection, one bit per VFO, for this power-on session
+#endif
 	uint32_t vfo_step_set;		// the VFO's step as set, 0 = auto: from the width (view.vfo_step_hz has the one in use)
 	uint32_t vfo_talk_id;		// the DMR VFO's talk target (CONFIG_VFO_DMR), 0 = none chosen: talkgroup 9
 	bool vfo_talk_private;

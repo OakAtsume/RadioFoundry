@@ -507,6 +507,10 @@ typedef struct {
 				// mode instead); 0 none. Set at power-up only
 	codeplug_source_t source;
 	bool hotspot;		// the radio is an MMDVM hotspot: the host link drives the modem, channel keys are off
+#if CONFIG_TONE_SCAN
+	subtone_t tone_scan_tone;
+	uint8_t tone_scan_phase;
+#endif
 	uint8_t hs_power;	// the board power level the hotspot keys, while hotspot
 	// Scan (CONFIG_SCAN; all 0 otherwise)
 	uint8_t scan;		// scan_kind_t: 0 off, 1 zone, 2 VFO, 3 dual watch
@@ -543,10 +547,9 @@ typedef struct {
 	uint8_t volume_step;	// the stored step (0..RADIO_VOLUME_MAX); in force when volume_src is RVOL_SOFT
 	int8_t volume_override;	// the debug link's step in force over the knob (RVOL_OVERRIDE), -1 = none
 	int8_t volume_knob;	// where the volume knob is, 0..100 %, even when it isn't setting the volume; -1 = not read
-	// Air band (CONFIG_AM_RX; docs/spec/airband-and-broadcast.md 3): the receiver demodulates AM on this channel or
-	// VFO frequency (an FM channel in 108-137 MHz on a radio that can); receive only. noise then holds the AM
-	// squelch's value from the RSSI (radio/radio_am.h)
+	// The receiver demodulates AM; noise holds the AM squelch value (radio/radio_am.h).
 	bool am;
+	bool vfo_am;		// manual receive-only AM selection on the VFO
 	// Broadcast FM (CONFIG_BCAST_FM; airband-and-broadcast.md 4): an FM channel or the VFO in the broadcast
 	// receiver's range plays on that receiver; receive only. noise and rssi_dbm then come from it (radio_bcast.h).
 	// bcast_fault: the receiver didn't answer or refused the frequency
@@ -593,6 +596,12 @@ typedef struct {
 #define RADIO_TONE_TX		0x01u
 #define RADIO_TONE_RX		0x02u
 #define RADIO_TONE_BOTH		(RADIO_TONE_TX | RADIO_TONE_RX)
+
+// VFO mode variants: req->arg2 for RREQ_MODE when the mode has sub-types
+enum { VFO_VARIANT_DEFAULT, VFO_VARIANT_FIRST, VFO_VARIANT_SECOND, VFO_VARIANT_AM };
+
+typedef enum { RADIO_TSCAN_CANCEL, RADIO_TSCAN_CTCSS, RADIO_TSCAN_DCS, RADIO_TSCAN_APPLY } radio_tscan_cmd_t;
+typedef enum { RADIO_TSCAN_IDLE, RADIO_TSCAN_WAIT, RADIO_TSCAN_CHECK, RADIO_TSCAN_FOUND, RADIO_TSCAN_NONE } radio_tscan_phase_t;
 
 void radio_core_start(void);
 // A consistent copy of the current state
@@ -690,13 +699,16 @@ void radio_req_reload(void);			// the settings' preferences changed (squelch, ma
 // FM bandwidth and sub-audio. On a channel these are temporary changes (P7); in the VFO they change the VFO itself.
 // Refused on DMR channels, while transmitting, and for tones tones_valid() rejects
 void radio_req_bandwidth(radio_bw_t bw);
+#if CONFIG_TONE_SCAN
+void radio_req_tone_scan(radio_tscan_cmd_t cmd);
+#endif
 void radio_req_tone(uint8_t which, subtone_t tone);	// which: RADIO_TONE_TX, RADIO_TONE_RX or RADIO_TONE_BOTH
 #if CONFIG_DMR || CONFIG_P25 || CONFIG_NXDN
 // The current channel's or the VFO's mode (radio_mode_t): FM, DMR, P25 (CONFIG_P25) or NXDN (CONFIG_NXDN). On a
 // channel a temporary change; in the VFO its own, kept with it (a saved P25 or NXDN VFO comes back in its default
 // mode where the build or the board doesn't run that mode). Refused while transmitting, in hotspot mode, in a listen
 // band, and for a mode the build, the board or the VFO doesn't have
-void radio_req_mode(uint8_t mode);
+void radio_req_mode(uint8_t mode, uint8_t variant);
 #endif
 #if CONFIG_P25
 // The P25 settings (RAM only, radio_p25.h): copied now, in force from the radio task's next turn

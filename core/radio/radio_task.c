@@ -684,6 +684,9 @@ void radio_req_split(uint8_t split) { post(RREQ_SPLIT, split, 0); }
 void radio_req_retune(void) { post(RREQ_RETUNE, 0, pdMS_TO_TICKS(50)); }
 void radio_req_reload(void) { post(RREQ_RELOAD, 0, pdMS_TO_TICKS(50)); }
 void radio_req_bandwidth(radio_bw_t bw) { post(RREQ_BANDWIDTH, bw, 0); }
+#if CONFIG_TONE_SCAN
+void radio_req_tone_scan(radio_tscan_cmd_t cmd) { post(RREQ_TONE_SCAN, cmd, pdMS_TO_TICKS(50)); }
+#endif
 void radio_req_tone(uint8_t which, subtone_t tone) { post(RREQ_TONE, radio_tone_arg(which, tone), 0); }
 #if CONFIG_DMR
 void radio_req_reply_cancel(void) { post(RREQ_REPLY_CANCEL, 0, 0); }
@@ -718,7 +721,7 @@ static void post_pair(uint8_t type, int32_t arg, uint32_t arg2, TickType_t wait)
 }
 
 #if CONFIG_DMR || CONFIG_P25 || CONFIG_NXDN
-void radio_req_mode(uint8_t mode) { post(RREQ_MODE, mode, 0); }
+void radio_req_mode(uint8_t mode, uint8_t variant) { post_pair(RREQ_MODE, mode, variant, 0); }
 #endif
 #if CONFIG_RADIO_DETOUR
 bool radio_req_detour(uint8_t op, uint32_t backstop_ms)

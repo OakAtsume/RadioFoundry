@@ -221,6 +221,19 @@ static inline bool board_in_band(uint32_t hz, bool need_tx)
 	return false;
 }
 
+// hz is in a receive-only band: the board receives there but cannot transmit
+static inline bool board_nfm_rx_only(uint32_t hz)
+{
+	return board_in_band(hz, false) && !board_in_band(hz, true);
+}
+
+// hz is in a band where only FM TX is possible (no AM demodulation)
+static inline bool board_manual_fm_tx_only(uint32_t hz)
+{
+	(void)hz;
+	return false;
+}
+
 // The board's hardware options: how many (0 on a board without, a constant 0 in a build without: the code that walks
 // them folds away), and option i < board_hwopt_count()
 static inline uint8_t board_hwopt_count(void)

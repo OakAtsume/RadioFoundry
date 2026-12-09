@@ -144,7 +144,7 @@ static int set_mode(const char *mode, const char *pb)
 	}
 #if CONFIG_DMR
 	if (view->ch.mode == RADIO_MODE_DMR) {
-		radio_req_mode(RADIO_MODE_FM);
+		radio_req_mode(RADIO_MODE_FM, 0);
 	}
 #endif
 	if (narrow || (passband > 0)) {

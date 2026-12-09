@@ -160,7 +160,7 @@ bool ui_svc_mode(uint8_t mode)
 	    !(mode == RADIO_MODE_NXDN && CONFIG_NXDN)) {
 		return false;
 	}
-	radio_req_mode(mode);
+	radio_req_mode(mode, 0);
 	return true;
 }
 #endif

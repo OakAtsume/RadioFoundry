@@ -11,6 +11,9 @@
 #ifndef CONFIG_SUBTONE
 #define CONFIG_SUBTONE			1
 #endif
+#ifndef CONFIG_TONE_SCAN
+#define CONFIG_TONE_SCAN		CONFIG_SUBTONE
+#endif
 #ifndef CONFIG_DMR
 #define CONFIG_DMR			1
 #endif
@@ -484,6 +487,9 @@
 #define CONFIG_DISPLAY_INSET_RIGHT	0
 #endif
 
+#if CONFIG_TONE_SCAN && !CONFIG_SUBTONE
+#error "CONFIG_TONE_SCAN needs CONFIG_SUBTONE"
+#endif
 #if CONFIG_SUBTONE && !CONFIG_FM
 #error "CONFIG_SUBTONE needs CONFIG_FM"
 #endif

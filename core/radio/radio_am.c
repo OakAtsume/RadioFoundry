@@ -15,6 +15,12 @@ bool radio_am_capable(void)
 	return CONFIG_AM_RX && (board.caps & CAP_AM_RX) != 0 && board.radio != NULL && board.radio->rx_am != NULL;
 }
 
+bool radio_am_vfo_allowed(uint32_t hz)
+{
+	return CONFIG_VFO_FM && radio_am_capable() && !radio_am_band(hz) && board.radio->rx_am_vfo_ok != NULL &&
+	       board.radio->rx_am_vfo_ok(hz);
+}
+
 bool radio_am_channel(const channel_t *ch)
 {
 	return radio_am_capable() && ch->mode == RADIO_MODE_FM && radio_am_band(ch->rx_hz);

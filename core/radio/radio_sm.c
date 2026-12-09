@@ -683,6 +683,19 @@ static void reset_tone(radio_sm_t *sm)
 	sm->tone_count = 0;
 }
 
+#if CONFIG_TONE_SCAN
+static bool tone_scan_active(const radio_sm_t *sm)
+{
+	return sm->view.tone_scan_phase == RADIO_TSCAN_WAIT || sm->view.tone_scan_phase == RADIO_TSCAN_CHECK;
+}
+
+static void tone_scan_end(radio_sm_t *sm)
+{
+	sm->view.tone_scan_phase = RADIO_TSCAN_IDLE;
+	sm->view.tone_scan_tone = (subtone_t){ TONE_NONE, 0 };
+}
+#endif
+
 // The APRS job's phases (aprs_phase)
 enum { APRS_RF_OFF = 0, APRS_RF_LISTEN, APRS_RF_KEYUP, APRS_RF_SEND };
 
@@ -1011,6 +1024,11 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 	cw_cancel(sm);		// the repeater's ID: the board is set up for the channel below
 #endif
 	end_reception(sm, now_ms);
+#if CONFIG_AM_RX
+	sm->view.vfo_am = sm->view.vfo && (sm->vfo_am_mask & (1u << sm->view.vfo_index));
+	if (sm->view.vfo)
+		sm->view.ch.rx_only = sm->view.vfo_am || sm->vfo_ch.rx_only;
+#endif
 #if CONFIG_APRS_RX
 	// Off the APRS frequency (or out of FM): APRS lets go of the FM receive audio before the board changes mode. A
 	// P25, NXDN or YSF engine can't start while it holds it (HR_C7000: air_take), and nothing retries the start until
@@ -1030,7 +1048,12 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 		set_temporary(sm);
 	}
 #if CONFIG_AM_RX
-	sm->view.am = radio_am_channel(&sm->view.ch);	// an FM channel in the air band: AM, no sub-audio
+	sm->view.am = radio_am_channel(&sm->view.ch) ||
+		(sm->view.vfo_am && radio_am_vfo_allowed(sm->view.ch.rx_hz));
+#endif
+#if CONFIG_TONE_SCAN
+	if (tone_scan_active(sm))
+		tone_scan_end(sm);
 #endif
 	reset_tone(sm);
 #if CONFIG_BATTERY_SAVE
@@ -1061,7 +1084,8 @@ static void tune(radio_sm_t *sm, uint32_t now_ms)
 	}
 #if CONFIG_AM_RX
 	if (sm->view.am && !board.radio->rx_am(sm->view.ch.rx_hz, (radio_bw_t)sm->view.ch.bw)) {
-		sm->view.am = false;	// the board refused: FM as before (TX stays refused in the air band)
+		sm->view.am = false;	// the board refused: fall back to FM RX
+		reset_tone(sm);
 	}
 #endif
 #if CONFIG_BCAST_FM
@@ -1425,6 +1449,9 @@ static void vfo_copy(radio_sm_t *sm, uint32_t now_ms)
 	v->rx_hz = c->rx_hz;
 	v->tx_hz = c->tx_hz != 0 && !c->dmo ? c->tx_hz : c->rx_hz;
 	v->mode = c->mode;
+#if CONFIG_AM_RX
+	sm->vfo_am_mask &= (uint8_t)~(1u << sm->view.vfo_index);
+#endif
 	v->bw = c->bw;
 	v->power = sm->temp_power ? sm->view.power : c->power;
 	if (c->mode == RADIO_MODE_DMR) {
@@ -1608,6 +1635,8 @@ static bool key_tx(const radio_sm_t *sm, uint32_t hz, radio_bw_t bw, uint8_t pow
 static uint8_t tx_check(const radio_sm_t *sm)
 {
 	const channel_t *ch = &sm->view.ch;
+	if (sm->view.vfo_am)
+		return TXDENY_AM;
 	// A trunked channel's frequencies are the system's: checked when it keys (p25t_tick, p25t_burst)
 	bool trunk = ch->kind == CODEPLUG_KIND_P25_TRUNK;
 	if (sm->set.tx_inhibit || (!trunk && !tx_limit_allows(ch->tx_hz))) {
@@ -5989,7 +6018,11 @@ void radio_sm_shown_view(const radio_sm_t *sm, radio_view_t *v) { (void)sm; (voi
 
 static bool aprs_can_start(const radio_sm_t *sm)
 {
-	if (sm->aprs_phase != APRS_RF_OFF || sm->ptt || sm->hotspot || (sm->view.state != RS_IDLE && !(sm->view.state == RS_RX && bcast_listening(sm))) ||
+	if (sm->aprs_phase != APRS_RF_OFF || sm->ptt || sm->hotspot || sm->view.vfo_am ||
+#if CONFIG_TONE_SCAN
+	    tone_scan_active(sm) ||
+#endif
+	    (sm->view.state != RS_IDLE && !(sm->view.state == RS_RX && bcast_listening(sm))) ||
 	    sm->view.monitor || sm->power_off_req || sm->set.tx_inhibit || sm->batt.level == BATT_CRITICAL || board.afsk == NULL ||
 	    board.afsk->tx_start == NULL || (board.afsk->tx_ready != NULL && !board.afsk->tx_ready())) {
 		return false;
@@ -7499,7 +7532,8 @@ static void hotspot_enter(radio_sm_t *sm, uint32_t rx_hz, uint32_t now_ms)
 #if CONFIG_SFR
 	keyed = keyed && !sm->sfr_rpt;	// the repeater role's keying stays armed while it runs: dmr_end ends it
 #endif
-	if (sm->hotspot || board.dmr == NULL || sm->ptt || sm->view.state == RS_TX || keyed || sm->dmr_killed) {
+	if (sm->hotspot || sm->view.vfo_am || board.dmr == NULL || sm->ptt || sm->view.state == RS_TX || keyed ||
+	    sm->dmr_killed) {
 		return;		// refused for now: the hotspot asks again
 	}
 #if CONFIG_AIR_RAW
@@ -8918,7 +8952,7 @@ static void vfo_set_request(radio_sm_t *sm, const radio_req_t *req, bool busy, u
 static void vfo_tx_request(radio_sm_t *sm, const radio_req_t *req, bool busy)
 {
 	uint32_t tx = req->arg > 0 ? (uint32_t)req->arg : sm->vfo_ch.rx_hz;
-	if (busy || !sm->view.vfo || req->arg < 0 || !board_in_band(tx, true)) {
+	if (busy || !sm->view.vfo || sm->view.vfo_am || req->arg < 0 || !board_in_band(tx, true)) {
 		return;
 	}
 	sm->vfo_ch.tx_hz = tx;
@@ -9232,6 +9266,22 @@ static bool mode_allowed(const radio_sm_t *sm, int32_t mode)
 
 static void mode_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms)
 {
+#if CONFIG_AM_RX
+	if (sm->view.vfo_am && sm->ptt)
+		return;
+	if (req->arg2 == VFO_VARIANT_AM ||
+	    (sm->view.vfo_am && req->arg == RADIO_MODE_FM && req->arg2 == VFO_VARIANT_DEFAULT)) {
+		bool manual = req->arg2 == VFO_VARIANT_AM;
+		if (!busy && !sm->ptt && sm->view.vfo && req->arg == RADIO_MODE_FM &&
+		    (!manual || (!sm->view.vfo_am && radio_am_vfo_allowed(sm->view.ch.rx_hz)))) {
+			sm->vfo_am_mask ^= (uint8_t)(1u << sm->view.vfo_index);
+			sm->view.ch.mode = sm->vfo_ch.mode = RADIO_MODE_FM;
+			set_temporary(sm);
+			tune(sm, now_ms);
+		}
+		return;
+	}
+#endif
 	if (busy || !mode_allowed(sm, req->arg)) {
 		return;
 	}
@@ -9241,6 +9291,9 @@ static void mode_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint
 	}
 	split_dmr(sm);
 	if (sm->view.vfo) {
+#if CONFIG_AM_RX
+		sm->vfo_am_mask &= (uint8_t)~(1u << sm->view.vfo_index);
+#endif
 		sm->vfo_ch.mode = sm->view.ch.mode;	// the VFO's own mode, not a temporary change
 		sm->vfo_ch.timeslot = sm->view.ch.timeslot;
 	}
@@ -9421,6 +9474,98 @@ static void bench_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_m
 }
 #endif
 
+#if CONFIG_TONE_SCAN
+#define TONE_SCAN_SETTLE_MS	400u
+#define TONE_SCAN_MATCH_COUNT	2u
+
+static void tone_scan_trial(radio_sm_t *sm, uint32_t now_ms)
+{
+	uint16_t limit = sm->tone_scan_dcs ? TONES_PICKER_COUNT : (1u + TONES_CTCSS_COUNT);
+	if (sm->tone_trial >= limit) {
+		sm->view.tone_scan_phase = RADIO_TSCAN_NONE;
+		sm->view.tone_scan_tone = (subtone_t){ TONE_NONE, 0 };
+		changed(sm);
+		return;
+	}
+	subtone_t t = tones_picker(sm->tone_trial);
+	if (t.type == TONE_NONE) {
+		sm->tone_trial++;
+		tone_scan_trial(sm, now_ms);
+		return;
+	}
+	if (board.radio->rx_tone_test == NULL || !board.radio->rx_tone_test(&t)) {
+		tone_scan_end(sm);
+		changed(sm);
+		return;
+	}
+	sm->view.tone_scan_tone = t;
+	sm->view.tone_scan_phase = RADIO_TSCAN_CHECK;
+	sm->tone_trial_ms = now_ms;
+	sm->tone_matches = 0;
+	changed(sm);
+}
+
+static void tone_scan_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (!tone_scan_active(sm))
+		return;
+	if (sm->view.tone_scan_phase == RADIO_TSCAN_WAIT) {
+		if ((int32_t)(now_ms - sm->tone_scan_ms) < 0)
+			return;
+		sm->tone_trial = sm->tone_scan_dcs ? (1u + TONES_CTCSS_COUNT) : 1u;
+		tone_scan_trial(sm, now_ms);
+		return;
+	}
+	if ((int32_t)(now_ms - sm->tone_trial_ms) < (int32_t)TONE_SCAN_SETTLE_MS)
+		return;
+	radio_status_t st;
+	board.radio->status(&st);
+	if (st.tone_ok) {
+		sm->tone_matches++;
+		if (sm->tone_matches >= TONE_SCAN_MATCH_COUNT) {
+			sm->view.tone_scan_phase = RADIO_TSCAN_FOUND;
+			changed(sm);
+			return;
+		}
+	} else {
+		sm->tone_matches = 0;
+	}
+	sm->tone_trial++;
+	tone_scan_trial(sm, now_ms);
+}
+
+static void tone_scan_request(radio_sm_t *sm, const radio_req_t *req, bool busy, uint32_t now_ms)
+{
+	radio_tscan_cmd_t cmd = (radio_tscan_cmd_t)req->arg;
+	if (cmd == RADIO_TSCAN_CANCEL) {
+		if (tone_scan_active(sm))
+			tone_scan_end(sm);
+		else
+			sm->view.tone_scan_phase = RADIO_TSCAN_IDLE;
+		changed(sm);
+		return;
+	}
+	if (cmd == RADIO_TSCAN_APPLY) {
+		if (sm->view.tone_scan_phase == RADIO_TSCAN_FOUND && sm->view.tone_scan_tone.type != TONE_NONE) {
+			sm->view.ch.rx_tone = sm->view.tone_scan_tone;
+			if (sm->view.vfo)
+				sm->vfo_ch.rx_tone = sm->view.tone_scan_tone;
+			set_temporary(sm);
+		}
+		tone_scan_end(sm);
+		tune(sm, now_ms);
+		return;
+	}
+	if (busy || sm->view.ch.mode != RADIO_MODE_FM || board.radio->rx_tone_test == NULL)
+		return;
+	sm->tone_scan_dcs = (cmd == RADIO_TSCAN_DCS);
+	sm->view.tone_scan_phase = RADIO_TSCAN_WAIT;
+	sm->view.tone_scan_tone = (subtone_t){ TONE_NONE, 0 };
+	sm->tone_scan_ms = now_ms + 100u;
+	changed(sm);
+}
+#endif
+
 void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 {
 	sm->led_now = now_ms;
@@ -9492,6 +9637,9 @@ void radio_sm_request(radio_sm_t *sm, const radio_req_t *req, uint32_t now_ms)
 		break;
 	case RREQ_BANDWIDTH: bandwidth_request(sm, req, busy, now_ms); break;
 	case RREQ_TONE: tone_request(sm, req, busy, now_ms); break;
+#if CONFIG_TONE_SCAN
+	case RREQ_TONE_SCAN: tone_scan_request(sm, req, busy, now_ms); break;
+#endif
 #if CONFIG_DMR
 	case RREQ_REPLY_CANCEL:
 		dmr_call_reply_cancel();
@@ -9780,6 +9928,11 @@ static bool save_allowed(const radio_sm_t *sm, uint32_t now_ms)
 		return false;
 	}
 #endif
+#if CONFIG_TONE_SCAN
+	if (tone_scan_active(sm)) {
+		return false;
+	}
+#endif
 #if CONFIG_VOX
 	if (sm->set.vox != RADIO_VOX_OFF) {
 		return false;	// VOX listens to the microphone; keep the radio fully awake
@@ -9993,6 +10146,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 	battery_poll(sm, now_ms);
 #if CONFIG_RADIO_DETOUR
 	detour_poll(sm, now_ms);
+#endif
+#if CONFIG_TONE_SCAN
+	tone_scan_poll(sm, now_ms);
 #endif
 #if CONFIG_DMR_AES
 	if (!sm->ptt && sm->view.state != RS_TX && !dmr_tx_phase(dmr_call_view()->phase))

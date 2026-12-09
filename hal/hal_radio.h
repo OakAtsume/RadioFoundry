@@ -100,6 +100,11 @@ typedef struct {
 	// receiver's readings tells a carrier from an empty channel in AM, with its own scale and receiver gain taken into
 	// account. False: out of band or the board can't. NULL = no AM on this radio
 	bool (*rx_am)(uint32_t hz, radio_bw_t bw);
+	// Optional: manual VFO AM eligibility on this RF revision and frequency. Queried by the UI and radio tasks.
+	bool (*rx_am_vfo_ok)(uint32_t hz);
+	// Optional: configure the detector for one candidate on the current FM receive frequency.
+	// The board rearms the detector, and returns false if it cannot run now. Used by receive-only tone search.
+	bool (*rx_tone_test)(const subtone_t *tone);
 	// Optional: the microphone gain of FM and DMR transmissions, db relative to the board's own levels (the Mic gain
 	// setting, -10..+10; core/radio/mic_gain.h). The board only stores it and applies it at the next transmission
 	// start, so any task may call it. NULL = no gain in the board's audio path: DMR then scales the samples before the

@@ -4453,7 +4453,7 @@ void radio_req_dmr_target_clear(void) { req(RREQ_DMR_TARGET_CLEAR, 0); }
 void radio_req_dmr_timeslot(uint8_t ts) { req(RREQ_DMR_TS, ts); }
 void radio_req_dmr_color_code(uint8_t cc) { req(RREQ_DMR_CC, cc); }
 void radio_req_vfo_sfr(uint8_t a) { req(RREQ_VFO_SFR, a); }
-void radio_req_mode(uint8_t mode) { req(RREQ_MODE, mode); }
+void radio_req_mode(uint8_t mode, uint8_t variant) { radio_req_t r = { RREQ_MODE, mode, variant }; radio_sm_request(&sm, &r, now); }
 #if CONFIG_P25
 // As radio_task.c: the settings copied in, then the request
 void radio_req_p25_settings(const radio_p25_settings_t *s) { radio_p25_set_settings(s); req(RREQ_P25_SET, 0); }

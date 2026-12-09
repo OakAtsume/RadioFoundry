@@ -536,6 +536,11 @@ static bool rx_am(uint32_t hz, radio_bw_t bw)
 {
 	return rx_tune(hz, bw, NULL, true, false);
 }
+
+static bool rx_am_vfo_ok(uint32_t hz)
+{
+	return !rf_b && !rf_unlocked && board_in_band(hz, false);
+}
 #endif
 
 // Back on the frequency, mode and demodulator the receiver had (after a transmission or the receiver's sleep); keep as
@@ -955,7 +960,23 @@ bool dm32_chip_reg(uint8_t chip, uint8_t page, uint8_t reg, uint32_t *val, bool 
 // 16-bit PCM at -31 dBFS still has 60 dB and more over its quantization, so the analogue gain buys nothing audible
 #define MIC_PCM_DB		12
 
+#if CONFIG_TONE_SCAN
+static bool rx_tone_test(const subtone_t *tone)
+{
+	if (mode != RADIO_MODE_FM || !have_rx || asleep || transmitting)
+		return false;
+	fd6818_write(&fd, FD6818_REG_SUBAUDIO, 0);
+	fd6818_set_rx_tone(&fd, fd_tone(tone->type), tone->value);
+	css_words(tone->type == TONE_DCS || tone->type == TONE_DCS_INV);
+	rx_tone = *tone;
+	return true;
+}
+#endif
+
 const hal_radio_t dm32_radio = {
+#if CONFIG_TONE_SCAN
+	.rx_tone_test = rx_tone_test,
+#endif
 	.mic_pcm_db = MIC_PCM_DB,
 	.init = init,
 	.set_mode = set_mode,
@@ -973,6 +994,7 @@ const hal_radio_t dm32_radio = {
 	.rx_sleep = rx_sleep,
 #if CONFIG_AM_RX
 	.rx_am = rx_am,
+	.rx_am_vfo_ok = rx_am_vfo_ok,
 #endif
 	.status = status,
 	.audio = audio,

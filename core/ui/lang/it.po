@@ -532,15 +532,30 @@ msgctxt "QUICK_TOAST_TONE_KEYS"
 msgid "Up/Dn tone  # TX/RX"
 msgstr "Su/Giù tono  # TX/RX"
 
+#: core/ui/ui_app.c core/ui/ui_screens.c
+msgctxt "DENY_WHY_RX_ONLY"
+msgid "This channel is RX only"
+msgstr "Questo canale è solo RX"
+
 #: core/ui/ui_app.c
-msgctxt "QUICK_WHY_AM_ONLY_AIR_BAND"
-msgid "AM only in the air band"
-msgstr "Solo AM in banda aerea"
+msgctxt "QUICK_TOAST_VFO_AUTO_MODE"
+msgid "VFO: automatic mode"
+msgstr ""
+
+#: core/ui/ui_app.c
+msgctxt "QUICK_TOAST_VFO_AM"
+msgid "VFO: AM receive"
+msgstr "VFO: ricezione AM"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_WHY_FM_ONLY_BROADCAST"
 msgid "FM only in the broadcast band"
 msgstr "Solo FM in banda broadcast"
+
+#: core/ui/ui_app.c core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "WHY_AIR_BAND_RX_ONLY"
+msgid "Air band: receive only"
+msgstr "Banda aerea: solo ricezione"
 
 #: core/ui/ui_app.c
 msgctxt "QUICK_TOAST_VOX_OFF"
@@ -2458,11 +2473,6 @@ msgid "Save first: hold OK"
 msgstr "Salva prima: tieni OK"
 
 #: core/ui/ui_menus.c core/ui/ui_screens.c
-msgctxt "WHY_AIR_BAND_RX_ONLY"
-msgid "Air band: receive only"
-msgstr "Banda aerea: solo ricezione"
-
-#: core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "WHY_BROADCAST_RX_ONLY"
 msgid "Broadcast: receive only"
 msgstr "Broadcast: solo ricezione"
@@ -3573,6 +3583,11 @@ msgid "Diagnostics"
 msgstr "Diagnostica"
 
 #: core/ui/ui_menus.c
+msgctxt "TITLE_TONE_SCAN"
+msgid "Tone scan"
+msgstr "Ricerca tono"
+
+#: core/ui/ui_menus.c
 msgctxt "TOOLS_ROW_SHARES_RECEIVED"
 msgid "Zones/Chs Received"
 msgstr "Zone/Can. ricevuti"
@@ -3591,6 +3606,11 @@ msgstr "Rete"
 msgctxt "TOOLS_VALUE_USB_SERIAL"
 msgid "Serial"
 msgstr "Seriale"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_WHY_FM"
+msgid "Tone scan needs FM mode"
+msgstr "Ricerca tono richiede modo FM"
 
 #: core/ui/ui_menus.c
 msgctxt "SET_VALUE_BACKLIGHT_10S_DIM"
@@ -4607,6 +4627,51 @@ msgctxt "CPLUG_TITLE_OLD"
 msgid "Old codeplug"
 msgstr "Codeplug precedente"
 
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_CTCSS"
+msgid "CTCSS"
+msgstr "CTCSS"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_DCS"
+msgid "DCS"
+msgstr "DCS"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_ROW_APPLY"
+msgid "Apply"
+msgstr "Applica"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_WAIT"
+msgid "Starting..."
+msgstr "Avvio..."
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_CHECK"
+msgid "Checking "
+msgstr "Prova "
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_FOUND"
+msgid "Found: "
+msgstr "Trovato: "
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_NONE"
+msgid "No tone detected"
+msgstr "Nessun tono rilevato"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_STATUS_IDLE"
+msgid "Select CTCSS or DCS to scan"
+msgstr "Selezionare CTCSS o DCS per cercare"
+
+#: core/ui/ui_menus.c
+msgctxt "TONE_SCAN_HINT"
+msgid "OK scan  Back"
+msgstr "OK cerca  Indietro"
+
 #: core/ui/ui_position.c
 msgctxt "POS_LABEL_LATITUDE"
 msgid "Latitude"
@@ -4878,11 +4943,6 @@ msgid "Settings>Advanced>Hardware"
 msgstr "Impostazioni>Avanzate>Hardware"
 
 #: core/ui/ui_screens.c
-msgctxt "DENY_WHY_RX_ONLY"
-msgid "This channel is RX only"
-msgstr "Questo canale è solo RX"
-
-#: core/ui/ui_screens.c
 msgctxt "DENY_WHY_BANDS"
 msgid "Bands "
 msgstr "Bande "
@@ -4953,6 +5013,11 @@ msgid "No DMR ID in codeplug"
 msgstr "Nessun ID DMR nel codeplug"
 
 #: core/ui/ui_screens.c
+msgctxt "DENY_WHY_AIR_NO_TX"
+msgid "This mode: receive only"
+msgstr "Questo modo: solo RX"
+
+#: core/ui/ui_screens.c
 msgctxt "DENY_WHY_REPEATER_CHANNEL"
 msgid "Repeater channel: PTT off"
 msgstr "Canale ripetitore: PTT off"
@@ -4966,11 +5031,6 @@ msgstr "La radio ha rifiutato di trasmettere"
 msgctxt "DENY_WHY_AIR_BENCH"
 msgid "Air bench: PTT off"
 msgstr "Banco aria: PTT off"
-
-#: core/ui/ui_screens.c
-msgctxt "DENY_WHY_AIR_NO_TX"
-msgid "This mode: receive only"
-msgstr "Questo modo: solo RX"
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_WHY_DATA_ENCRYPTED"
@@ -5076,6 +5136,11 @@ msgstr "OK ferma hotspot"
 msgctxt "DENY_FIX_SET_DMR_ID"
 msgid "Set your DMR ID in qdmr"
 msgstr "Imposta il tuo ID DMR in qdmr"
+
+#: core/ui/ui_screens.c
+msgctxt "DENY_FIX_VFO_CHANGE_MODE"
+msgid "Change mode in Quick settings"
+msgstr ""
 
 #: core/ui/ui_screens.c
 msgctxt "DENY_FIX_TUNE_OUT_OF_BAND"

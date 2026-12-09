@@ -22,6 +22,7 @@
 #include "fmt.h"
 #include "i18n.h"
 #include "input/input.h"
+#include "radio/radio_am.h"
 #include "radio/tones.h"
 #include "config.h"
 #include "codeplug/codeplug_modes.h"	// CODEPLUG_KIND_NONE
@@ -150,7 +151,7 @@ static void update_focus_target(void)
 		ui_svc_focus_target(0, false);
 }
 
-#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE
+#if CONFIG_BACKLIGHT_TEST || CONFIG_SATELLITE_TLE || CONFIG_TONE_SCAN
 // Screens from the top down to stack level `from` leave the stack: each runs its leave hook (the backlight tests give
 // the light back)
 static void left(uint8_t from)
@@ -1498,33 +1499,73 @@ static void quick_activate(int tile)
 		copy_to_vfo();
 		break;
 	case QT_SPLIT:
+		if (view->vfo_am || board_nfm_rx_only(view->ch.rx_hz)) {
+			ui_toast(TR(DENY_WHY_RX_ONLY, "This channel is RX only"));
+			break;
+		}
 		entry_cancel();
 		ui_st.quick_edit = true;	// the hint row says what Up / Down and the digits do
 		break;
 	case QT_MODE: {
-		// FM, DMR, P25, NXDN in turn: P25 and NXDN where the board runs them (the view may change at once: the
-		// host simulator)
-		uint32_t feat = ui_svc_features();
-		bool p25 = (feat & UI_FEAT_P25) != 0, nxdn = (feat & UI_FEAT_NXDN) != 0;
-		uint8_t to = view->ch.mode == RADIO_MODE_FM ? RADIO_MODE_DMR :
-			view->ch.mode == RADIO_MODE_DMR && p25 ? RADIO_MODE_P25 :
-			(view->ch.mode == RADIO_MODE_DMR || view->ch.mode == RADIO_MODE_P25) && nxdn ? RADIO_MODE_NXDN :
-			RADIO_MODE_FM;
-		static char msg[12];	// the toast keeps the pointer
-		sbuf_t b;
-		if (to != RADIO_MODE_FM && (view->am || view->bcast)) {
-			ui_toast(view->am ? TR(QUICK_WHY_AM_ONLY_AIR_BAND, "AM only in the air band") :
-				TR(QUICK_WHY_FM_ONLY_BROADCAST, "FM only in the broadcast band"));
+		bool air_band = radio_am_capable() && radio_am_band(view->ch.rx_hz);
+		bool low_fm = board_nfm_rx_only(view->ch.rx_hz);
+		if (air_band || low_fm || view->bcast) {
+			if (view->vfo_am) {
+				radio_req_mode(RADIO_MODE_FM, VFO_VARIANT_DEFAULT);
+				ui_toast(TR(QUICK_TOAST_VFO_AUTO_MODE, "VFO: automatic mode"));
+			} else if (low_fm && radio_am_vfo_allowed(view->ch.rx_hz)) {
+				radio_req_mode(RADIO_MODE_FM, VFO_VARIANT_AM);
+				ui_toast(TR(QUICK_TOAST_VFO_AM, "VFO: AM receive"));
+			} else if (low_fm) {
+				ui_toast(TR(DENY_WHY_RX_ONLY, "This channel is RX only"));
+			} else {
+				ui_toast(view->bcast ? TR(QUICK_WHY_FM_ONLY_BROADCAST, "FM only in the broadcast band") :
+					TR(WHY_AIR_BAND_RX_ONLY, "Air band: receive only"));
+			}
 			break;
 		}
-		if (!ui_svc_mode(to)) {
-			quick_unavailable(kind);
-			break;
+		// AM RX, FM, DMR, P25, NXDN in turn
+		static const struct { uint8_t mode; uint8_t variant; uint32_t feature; } modes[] = {
+#if CONFIG_AM_RX
+			{ RADIO_MODE_FM, VFO_VARIANT_AM, 0 },
+#endif
+			{ RADIO_MODE_FM, 0, 0 }, { RADIO_MODE_DMR, 0, 0 }, { RADIO_MODE_P25, 0, UI_FEAT_P25 },
+			{ RADIO_MODE_NXDN, 0, UI_FEAT_NXDN },
+		};
+		uint32_t features = ui_svc_features();
+		unsigned count = sizeof modes / sizeof modes[0];
+		unsigned current = CONFIG_AM_RX ? 1 : 0;
+		for (unsigned i = 0; i < count; i++) {
+			if (modes[i].mode == view->ch.mode &&
+			    (modes[i].variant == VFO_VARIANT_AM) == view->vfo_am) {
+				current = i;
+				break;
+			}
 		}
-		sb_init(&b, msg, sizeof msg);
-		sb_str(&b, "VFO: ");	// the VFO keeps its mode; a mode's name is never translated
-		sb_str(&b, ui_mode_name(to));
-		ui_toast(msg);
+		for (unsigned i = 1; i < count; i++) {
+			unsigned j = (current + i) % count;
+			if ((modes[j].feature == 0 || (features & modes[j].feature)) &&
+			    (modes[j].mode != RADIO_MODE_DMR || CONFIG_VFO_DMR) &&
+			    (modes[j].variant != VFO_VARIANT_AM || radio_am_vfo_allowed(view->ch.rx_hz))) {
+				if (modes[j].variant == VFO_VARIANT_AM) {
+					radio_req_mode(RADIO_MODE_FM, VFO_VARIANT_AM);
+				} else {
+					if (!ui_svc_mode(modes[j].mode)) {
+						continue;
+					}
+				}
+				static char msg[12];
+				sbuf_t b;
+				sb_init(&b, msg, sizeof msg);
+				sb_str(&b, "VFO: ");
+				if (modes[j].variant == VFO_VARIANT_AM)
+					sb_str(&b, "AM RX");
+				else
+					sb_str(&b, ui_mode_name(modes[j].mode));
+				ui_toast(msg);
+				break;
+			}
+		}
 		break;
 	}
 	case QT_MONITOR:
