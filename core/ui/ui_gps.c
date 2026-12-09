@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 The RadioFoundry Authors
-// Tools > Position with CONFIG_GPS_SKY (docs/spec/ui.md 2.3): the board GPS on four pages, Up / Down (the knob, the
-// digits 1-4) to turn them. Status: the fix, satellites, position, altitude, speed, dilution, time. Sky: where each
+// Tools > Position with CONFIG_GPS_SKY (docs/spec/ui.md 2.3): the board GPS on five pages, Up / Down (the knob, the
+// digits 1-5) to turn them. Status: the fix, satellites, position, altitude, speed, dilution, time. Sky: where each
 // satellite is (a polar plot, north up), filled when the fix uses it. Signal: each satellite with a signal as a bar. Grid:
-// the Maidenhead locator large, the position in degrees, minutes and seconds. Nothing is kept: every draw reads the
-// service again, the satellites one at a time.
+// the Maidenhead locator large, the position in degrees, minutes and seconds. Compass: a course over ground rose, the
+// travel direction up, with heading and speed. Nothing is kept: every draw reads the service again, the satellites one at
+// a time.
 #include "config.h"
 #if CONFIG_GPS_SKY
 #include <string.h>
@@ -12,9 +13,9 @@
 #include "fmt.h"
 #include "i18n.h"
 
-enum { PG_STATUS, PG_SKY, PG_SIGNAL, PG_GRID, PG_COUNT };
+enum { PG_STATUS, PG_SKY, PG_SIGNAL, PG_GRID, PG_COMPASS, PG_COUNT };
 static const tr_id_t page_names[PG_COUNT] = { TRN(GPS_TITLE_STATUS, "Status"), TRN(GPS_TITLE_SKY, "Sky"),
-	TRN(GPS_TITLE_SIGNAL, "Signal"), TRN(WORD_GRID, "Grid") };
+	TRN(GPS_TITLE_SIGNAL, "Signal"), TRN(WORD_GRID, "Grid"), TRN(GPS_TITLE_COMPASS, "Compass") };
 static const char sys_letter[UI_GNSS_COUNT] = { 'G', 'R', 'E', 'C', 'J' };
 static const char *const sys_names[UI_GNSS_COUNT] = { "GPS", "GLONASS", "Galileo", "BeiDou", "QZSS" };
 static const char *const sys_short[UI_GNSS_COUNT] = { "GPS", "GLO", "GAL", "BDS", "QZS" };
@@ -22,10 +23,23 @@ static const char *const sys_short[UI_GNSS_COUNT] = { "GPS", "GLO", "GAL", "BDS"
 
 static uint8_t page;
 
-// A tall panel has room for the grid on Status: three pages, no Grid page
+// A tall panel has room for the grid on Status: skip the separate Grid page
+static bool grid_separate(void)
+{
+	return gfx_height() < UI_TALL_PX;
+}
+
 static uint8_t page_count(void)
 {
-	return gfx_height() >= UI_TALL_PX ? PG_GRID : PG_COUNT;
+	return grid_separate() ? PG_COUNT : PG_COUNT - 1;
+}
+
+// On a tall panel Grid is folded into Status, so page indices past PG_GRID skip it
+static uint8_t page_id(uint8_t pg)
+{
+	if (!grid_separate() && pg >= PG_GRID)
+		return pg + 1;
+	return pg;
 }
 
 // A system's color; every one is also named in the legend (P5). Ink on a monochrome panel, the text color in the
@@ -175,7 +189,7 @@ static void draw_status(const ui_position_t *p, int y)
 	char buf[32];
 	sbuf_t b;
 	const font_t *big = gfx_width() >= 200 ? ui_layout.large : ui_layout.medium;
-	bool grid = page_count() == PG_GRID && p->fix;	// the Grid page's facts here too
+	bool grid = !grid_separate() && p->fix;	// the Grid page's facts folded in here on a tall panel
 	gfx_text(big, 0, y, fix_word(p), p->fix ? ui_col.rx : ui_col.warn);
 	if (grid) {
 		char loc[7];
@@ -466,20 +480,166 @@ static void draw_grid(const ui_position_t *p, int y)
 	row(&y, "", buf, ui_col.dim);
 }
 
+// A line from (x0,y0) toward angle, len pixels long: Bresenham on the sine table
+static void radial(int cx, int cy, int r0, int r1, int deg, color_t c)
+{
+	int x0 = cx + r0 * isin(deg) / 256;
+	int y0 = cy - r0 * isin(deg + 90) / 256;
+	int x1 = cx + r1 * isin(deg) / 256;
+	int y1 = cy - r1 * isin(deg + 90) / 256;
+	int dx = x1 - x0, dy = y1 - y0;
+	int sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+	dx *= sx;
+	dy *= sy;
+	int e = dx - dy;
+	for (;;) {
+		gfx_pixel(x0, y0, c);
+		if (x0 == x1 && y0 == y1)
+			break;
+		int e2 = 2 * e;
+		if (e2 > -dy) { e -= dy; x0 += sx; }
+		if (e2 < dx) { e += dx; y0 += sy; }
+	}
+}
+
+// A filled triangle for the heading pointer
+static void tri(int x0, int y0, int x1, int y1, int x2, int y2, color_t c)
+{
+	int miny = y0 < y1 ? (y0 < y2 ? y0 : y2) : (y1 < y2 ? y1 : y2);
+	int maxy = y0 > y1 ? (y0 > y2 ? y0 : y2) : (y1 > y2 ? y1 : y2);
+	for (int y = miny; y <= maxy; y++) {
+		int lx = 32767, rx = -32768;
+		int pts[][4] = { {x0,y0,x1,y1}, {x1,y1,x2,y2}, {x2,y2,x0,y0} };
+		for (int i = 0; i < 3; i++) {
+			int ax = pts[i][0], ay = pts[i][1], bx = pts[i][2], by = pts[i][3];
+			if ((ay <= y && by >= y) || (by <= y && ay >= y)) {
+				int dy = by - ay;
+				int x = dy == 0 ? ax : ax + (bx - ax) * (y - ay) / dy;
+				if (x < lx) lx = x;
+				if (x > rx) rx = x;
+			}
+		}
+		if (lx <= rx)
+			gfx_hline(lx, y, rx - lx + 1, c);
+	}
+}
+
+static void draw_compass(const ui_position_t *p, int y)
+{
+	int w = gfx_width(), h = ui_layout.hint_y - y - 1;
+	bool moving = p->fix && p->course != 0xFFFFu && p->speed_kmh != 0xFFFFu && p->speed_kmh > 0;
+	int cog = moving ? (int)(p->course % 360u) : 0;
+	color_t fgc = moving ? ui_col.fg : ui_col.dim;
+	color_t linec = moving ? ui_col.line : ui_col.dim;
+	color_t accentc = moving ? ui_col.rx : ui_col.dim;
+	const font_t *sm = ui_layout.small;
+	const font_t *tiny = ui_layout.tiny;
+
+	// The compass rose: fit the circle in the available space, leaving room for the info rows below
+	int info_h = sm->h * 2 + 4;
+	int avail = h - info_h;
+	int side = avail < w ? avail : w;
+	int r = side / 2 - 12;
+	if (r < 20)
+		r = 20;
+	int cx = w / 2, cy = y + r + 10;
+
+	circle(cx, cy, r, linec);
+
+	// Cardinal and intercardinal ticks, rotated by -COG so the travel direction points up
+	static const char *const cards[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+	for (int i = 0; i < 360; i += 5) {
+		int a = i - cog;
+		bool major = i % 90 == 0;
+		bool mid = i % 45 == 0 && !major;
+		bool minor = i % 15 == 0 && !major && !mid;
+		if (major) {
+			radial(cx, cy, r - 2, r - 12, a, i == 0 ? accentc : fgc);
+			radial(cx, cy, r - 3, r - 12, a, i == 0 ? accentc : fgc);
+			int lx = cx + (r + 7) * isin(a) / 256;
+			int ly = cy - (r + 7) * isin(a + 90) / 256;
+			const char *label = cards[i / 45];
+			int tw = gfx_text_width(tiny, label);
+			gfx_text(tiny, lx - tw / 2, ly - tiny->h / 2, label, i == 0 ? accentc : fgc);
+		} else if (mid) {
+			radial(cx, cy, r - 2, r - 8, a, linec);
+			int lx = cx + (r + 7) * isin(a) / 256;
+			int ly = cy - (r + 7) * isin(a + 90) / 256;
+			const char *label = cards[i / 45];
+			int tw = gfx_text_width(tiny, label);
+			gfx_text(tiny, lx - tw / 2, ly - tiny->h / 2, label, ui_col.dim);
+		} else if (minor) {
+			radial(cx, cy, r - 2, r - 5, a, linec);
+		}
+	}
+
+	// The heading pointer: a filled triangle pointing up from the center
+	if (moving) {
+		int tip = r - 15;
+		int base = tip / 3;
+		int tx = cx, ty = cy - tip;
+		int lx = cx - 5, ly = cy - base;
+		int rx = cx + 5, ry = cy - base;
+		tri(tx, ty, lx, ly, rx, ry, accentc);
+		// Tail line from center downward
+		radial(cx, cy, 0, base, 180, accentc);
+		radial(cx, cy + 1, 0, base, 180, accentc);
+		disc(cx, cy, 3, accentc);
+	} else {
+		gfx_text(tiny, cx - gfx_text_width(tiny, "---") / 2, cy - tiny->h / 2, "---", ui_col.dim);
+	}
+
+	// Info rows below the rose
+	int iy = cy + r + 12;
+	char buf[24];
+	sbuf_t b;
+	if (moving) {
+		sb_init(&b, buf, sizeof buf);
+		sb_u32(&b, (uint32_t)cog, 3);
+		sb_chr(&b, '\xC2'); sb_chr(&b, '\xB0'); // degree sign UTF-8
+		sb_chr(&b, ' ');
+		sb_compass(&b, (uint16_t)cog);
+		gfx_text(sm, 0, iy, TR(GPS_COMPASS_HDG, "HDG"), ui_col.dim);
+		gfx_text(sm, sm->w * 4, iy, buf, ui_col.fg);
+	} else {
+		gfx_text(sm, 0, iy, TR(GPS_COMPASS_HDG, "HDG"), ui_col.dim);
+		gfx_text(sm, sm->w * 4, iy, "---", ui_col.dim);
+	}
+	sb_init(&b, buf, sizeof buf);
+	if (p->fix && p->speed_kmh != 0xFFFFu) {
+		sb_u32(&b, p->speed_kmh, 1);
+		sb_str(&b, " km/h");
+		gfx_text(sm, w / 2, iy, buf, moving ? ui_col.fg : ui_col.dim);
+	}
+	iy += sm->h + 2;
+	if (p->fix) {
+		sb_init(&b, buf, sizeof buf);
+		sb_coord(&b, p->lat_e7, 'N', 'S');
+		gfx_text(tiny, 0, iy, buf, ui_col.dim);
+		sb_init(&b, buf, sizeof buf);
+		sb_coord(&b, p->lon_e7, 'E', 'W');
+		gfx_text(tiny, w / 2, iy, buf, ui_col.dim);
+	} else {
+		gfx_text(tiny, 0, iy, TR(GPS_EMPTY_NO_FIX, "No fix yet"), ui_col.warn);
+	}
+}
+
 static void gps_draw(void)
 {
 	ui_position_t p;
+	uint8_t pg = page_id(page);
 	gfx_clear(ui_col.bg);
-	int y = ui_draw_top(ui_view(), &ui_st, "GPS", tr(page_names[page])) + 2;
+	int y = ui_draw_top(ui_view(), &ui_st, "GPS", tr(page_names[pg])) + 2;
 	if (!ui_svc_position(&p)) {
 		gfx_text(ui_layout.small, 0, y, TR(GPS_WHY_NO_GPS_OR_OFF, "No GPS, or it is off"), ui_col.warn);
 		gfx_text(ui_layout.small, 0, y + ui_layout.small->h + 2,
 			TR(GPS_FIX_SETTINGS_LOCATION, "Settings > Location"), ui_col.dim);
 	} else {
-		switch (page) {
+		switch (pg) {
 		case PG_SKY: draw_sky(&p, y); break;
 		case PG_SIGNAL: draw_signal(&p, y); break;
 		case PG_GRID: draw_grid(&p, y); break;
+		case PG_COMPASS: draw_compass(&p, y); break;
 		default: draw_status(&p, y); break;
 		}
 	}

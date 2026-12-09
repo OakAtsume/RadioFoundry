@@ -1455,6 +1455,11 @@ msgid "Grid"
 msgstr "网格"
 
 #: core/ui/ui_gps.c
+msgctxt "GPS_TITLE_COMPASS"
+msgid "Compass"
+msgstr "罗盘"
+
+#: core/ui/ui_gps.c
 msgctxt "GPS_VALUE_GOOD"
 msgid " good"
 msgstr " 良好"
@@ -1548,6 +1553,11 @@ msgstr " 参与定位"
 msgctxt "GPS_EMPTY_NO_FIX"
 msgid "No fix yet"
 msgstr "尚未定位"
+
+#: core/ui/ui_gps.c
+msgctxt "GPS_COMPASS_HDG"
+msgid "HDG"
+msgstr ""
 
 #: core/ui/ui_gps.c
 msgctxt "GPS_WHY_NO_GPS_OR_OFF"

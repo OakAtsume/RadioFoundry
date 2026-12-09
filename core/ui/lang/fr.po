@@ -1453,6 +1453,11 @@ msgid "Grid"
 msgstr "Grille"
 
 #: core/ui/ui_gps.c
+msgctxt "GPS_TITLE_COMPASS"
+msgid "Compass"
+msgstr "Boussole"
+
+#: core/ui/ui_gps.c
 msgctxt "GPS_VALUE_GOOD"
 msgid " good"
 msgstr " bon"
@@ -1546,6 +1551,11 @@ msgstr " dans le fix"
 msgctxt "GPS_EMPTY_NO_FIX"
 msgid "No fix yet"
 msgstr "Pas de fix"
+
+#: core/ui/ui_gps.c
+msgctxt "GPS_COMPASS_HDG"
+msgid "HDG"
+msgstr ""
 
 #: core/ui/ui_gps.c
 msgctxt "GPS_WHY_NO_GPS_OR_OFF"
